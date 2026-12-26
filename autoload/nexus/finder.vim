@@ -16,17 +16,17 @@ function! s:finder_init(start_dir, force) abort
 endfunction
 
 " get files list
-function! s:get_files(cond) abort
+function! s:get_files(cond, matchfuzzy) abort
 	if !((len(b:F.old_cond) <= len(a:cond)) && stridx(a:cond, b:F.old_cond, 0) == 0)
 		let b:F.matches = copy(b:F.files)
 	endif
 
 	if len(a:cond)
-		if exists('*matchfuzzy')
+		if exists('*matchfuzzy') && a:matchfuzzy
 			let [b:F.matches, b:F.pos_list, _] = matchfuzzypos(b:F.matches, a:cond)
 		else
 			let cond = ""
-			for v in split(a:cond, "|")
+			for v in split(a:cond, ",")
 				let cond .= printf("%sv:val %s '%s'", (len(cond) ? " && " : ""), (v =~# '[A-Z]' ? '=~#' : '=~?'), escape(v, '.'))
 			endfor
 			call filter(b:F.matches, cond)
@@ -116,7 +116,7 @@ function! s:set_keymap() abort
 	nnoremap <buffer> <silent> <F5>  :call <SID>reload_files()<CR>
 
 	" 必要な文字を一括登録
-	let keys = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.|"
+	let keys = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.,"
 	for i in range(0, len(keys) - 1)
 		let k = escape(keys[i], '|')
 		execute printf('nnoremap <buffer> <silent> <nowait> %s :call nexus#utils#update_debounce_timer("%s", "nexus#finder#update")<CR>', k, k)
@@ -146,7 +146,7 @@ endfunction
 " first_render
 "---------------------------------------------------------------
 function! s:first_render() abort
-	let files = s:get_files("")
+	let files = s:get_files("", v:true)
 
 	setlocal modifiable
 	silent! %delete _
@@ -254,7 +254,8 @@ function! nexus#finder#update(cond) abort
 	call clearmatches(winid)
 
 	" ファイルリストを取得
-	let files = s:get_files(a:cond)
+	let matchfuzzy = stridx(a:cond, ',') >= 0 ? v:false : v:true
+	let files = s:get_files(a:cond, matchfuzzy)
 
 	" 表示最大数
 	let max_items = winheight(0) - 5
@@ -268,7 +269,7 @@ function! nexus#finder#update(cond) abort
 
 	" フィルタリングパターンをハイライト
 	if len(a:cond)
-		if exists('*matchfuzzy')
+		if exists('*matchfuzzy') && matchfuzzy
 			let pos_group = []
 			for i in range(0, min([len(b:F.matches)-1, max_items]))
 				let text = b:F.matches[i]
@@ -285,7 +286,7 @@ function! nexus#finder#update(cond) abort
 				call matchaddpos('NXMatch', pos_group)
 			endif
 		else
-			for v in split(a:cond, "|")
+			for v in split(a:cond, ",")
 				call matchadd('NXMatch', (v =~# '[A-Z]' ? '' : '\c') . v, 10, -1, {'window': winid})
 			endfor
 		endif

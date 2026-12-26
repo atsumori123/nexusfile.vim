@@ -15,17 +15,17 @@ function! s:mru_init() abort
 endfunction
 
 " get mru list
-function! s:get_mru(cond) abort
+function! s:get_mru(cond, matchfuzzy) abort
 	if !((len(b:M.old_cond) <= len(a:cond)) && stridx(a:cond, b:M.old_cond, 0) == 0)
 		let b:M.matches = copy(b:M.mru)
 	endif
 
 	if len(a:cond)
-		if exists('*matchfuzzy')
+		if exists('*matchfuzzy') && a:matchfuzzy
 			let [b:M.matches, b:M.pos_list, _] = matchfuzzypos(b:M.matches, a:cond)
 		else
 			let cond = ""
-			for v in split(a:cond, "|")
+			for v in split(a:cond, ",")
 				let cond .= printf("%sv:val %s '%s'", (len(cond) ? " && " : ""), (v =~# '[A-Z]' ? '=~#' : '=~?'), escape(v, '.'))
 			endfor
 			call filter(b:M.matches, cond)
@@ -83,7 +83,7 @@ function! s:set_keymap() abort
 	nnoremap <buffer> <silent> <c-c> :call nexus#utils#exit()<CR>
 
 	" 必要な文字を一括登録
-	let keys = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.|"
+	let keys = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.,"
 	for i in range(0, len(keys) - 1)
 		let k = escape(keys[i], '|')
 		execute printf('nnoremap <buffer> <silent> <nowait> %s :call nexus#utils#update_debounce_timer("%s", "nexus#mru#update")<CR>', k, k)
@@ -115,7 +115,7 @@ endfunction
 " initial_render
 "---------------------------------------------------------------
 function! s:first_render() abort
-	let mru  = s:get_mru("")
+	let mru  = s:get_mru("", v:true)
 
 	setlocal modifiable
 	silent! %delete _
@@ -162,7 +162,8 @@ function! nexus#mru#update(cond) abort
 	call clearmatches(winid)
 
 	" MRUリストを取得
-	let mru = s:get_mru(a:cond)
+	let matchfuzzy = stridx(a:cond, ',') >= 0 ? v:false : v:true
+	let mru = s:get_mru(a:cond, matchfuzzy)
 
 	setlocal modifiable
 	silent! %delete _
@@ -173,7 +174,7 @@ function! nexus#mru#update(cond) abort
 
 	" フィルタリングパターンをハイライト
 	if len(a:cond)
-		if exists('*matchfuzzy')
+		if exists('*matchfuzzy') && matchfuzzy
 			let pos_group = []
 			for i in range(len(b:M.matches))
 				let text = b:M.matches[i]
@@ -190,7 +191,7 @@ function! nexus#mru#update(cond) abort
 				call matchaddpos('NXMatch', pos_group)
 			endif
 		else
-			for v in split(a:cond, "|")
+			for v in split(a:cond, ",")
 				call matchadd('NXMatch', (v =~# '[A-Z]' ? '' : '\c') . v, 10, -1, {'window': winid})
 			endfor
 		endif
