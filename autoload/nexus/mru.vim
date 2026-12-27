@@ -20,7 +20,7 @@ function! s:get_mru(cond, matchfuzzy) abort
 		let b:M.matches = copy(b:M.mru)
 	endif
 
-	if len(a:cond)
+	if len(substitute(a:cond, ',', '', 'g'))
 		if exists('*matchfuzzy') && a:matchfuzzy
 			let [b:M.matches, b:M.pos_list, _] = matchfuzzypos(b:M.matches, a:cond)
 		else
@@ -83,7 +83,7 @@ function! s:set_keymap() abort
 	nnoremap <buffer> <silent> <c-c> :call nexus#utils#exit()<CR>
 
 	" 必要な文字を一括登録
-	let keys = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.,"
+	let keys = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/.,"
 	for i in range(0, len(keys) - 1)
 		let k = escape(keys[i], '|')
 		execute printf('nnoremap <buffer> <silent> <nowait> %s :call nexus#utils#update_debounce_timer("%s", "nexus#mru#update")<CR>', k, k)
@@ -173,7 +173,7 @@ function! nexus#mru#update(cond) abort
 	call cursor([5, 1])
 
 	" フィルタリングパターンをハイライト
-	if len(a:cond)
+	if len(substitute(a:cond, ',', '', 'g'))
 		if exists('*matchfuzzy') && matchfuzzy
 			let pos_group = []
 			for i in range(len(b:M.matches))
@@ -191,7 +191,7 @@ function! nexus#mru#update(cond) abort
 				call matchaddpos('NXMatch', pos_group)
 			endif
 		else
-			for v in split(a:cond, ",")
+			for v in split(substitute(a:cond, ',\+', ',', 'g'), ",")
 				call matchadd('NXMatch', (v =~# '[A-Z]' ? '' : '\c') . v, 10, -1, {'window': winid})
 			endfor
 		endif

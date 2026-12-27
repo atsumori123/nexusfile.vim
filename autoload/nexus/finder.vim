@@ -21,7 +21,7 @@ function! s:get_files(cond, matchfuzzy) abort
 		let b:F.matches = copy(b:F.files)
 	endif
 
-	if len(a:cond)
+	if len(substitute(a:cond, ',', '', 'g'))
 		if exists('*matchfuzzy') && a:matchfuzzy
 			let [b:F.matches, b:F.pos_list, _] = matchfuzzypos(b:F.matches, a:cond)
 		else
@@ -116,7 +116,7 @@ function! s:set_keymap() abort
 	nnoremap <buffer> <silent> <F5>  :call <SID>reload_files()<CR>
 
 	" 必要な文字を一括登録
-	let keys = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.,"
+	let keys = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/.,"
 	for i in range(0, len(keys) - 1)
 		let k = escape(keys[i], '|')
 		execute printf('nnoremap <buffer> <silent> <nowait> %s :call nexus#utils#update_debounce_timer("%s", "nexus#finder#update")<CR>', k, k)
@@ -268,7 +268,7 @@ function! nexus#finder#update(cond) abort
 	call cursor([5, 1])
 
 	" フィルタリングパターンをハイライト
-	if len(a:cond)
+	if len(substitute(a:cond, ',', '', 'g'))
 		if exists('*matchfuzzy') && matchfuzzy
 			let pos_group = []
 			for i in range(0, min([len(b:F.matches)-1, max_items]))
@@ -286,7 +286,7 @@ function! nexus#finder#update(cond) abort
 				call matchaddpos('NXMatch', pos_group)
 			endif
 		else
-			for v in split(a:cond, ",")
+			for v in split(substitute(a:cond, ',\+', ',', 'g'), ",")
 				call matchadd('NXMatch', (v =~# '[A-Z]' ? '' : '\c') . v, 10, -1, {'window': winid})
 			endfor
 		endif
